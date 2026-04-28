@@ -15,7 +15,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { TableScrollRegion } from "@/components/ui/table-scroll-region";
 import { createWebsiteAction, renewWebsiteContractAction, updateWebsiteAction } from "@/app/admin/websites/actions";
 import { ADMIN_ALERTS_CHANGED_EVENT } from "@/lib/admin-events";
-import type { WebsiteAlertStats } from "@/lib/utils/website-alert-stats";
 import { isContractExpiringWithinDays } from "@/lib/utils/website-alert-stats";
 import { websitesUrlStateToSearchParams, type WebsitesUrlState } from "@/lib/utils/websites-page-url";
 
@@ -28,22 +27,10 @@ interface AdminWebsiteManagementViewProps {
   subtitle?: string;
   /** จาก query string — bookmark ได้ */
   initialUrlState: WebsitesUrlState;
-  /** แจ้งเตือนที่ยังไม่ปิดเรื่อง ต่อเว็บ */
-  alertStatsByWebsiteId?: Record<string, WebsiteAlertStats>;
 }
 
 const formatThDate = (iso: string) =>
   new Date(iso).toLocaleDateString("th-TH", { day: "2-digit", month: "2-digit", year: "2-digit" });
-
-const formatAlertShort = (iso: string | null | undefined) => {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("th-TH", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
 
 /** ค่าเริ่มต้นต่อสัญญา: +1 ปี จากวันหมดอายุปัจจุบัน หรือจากวันนี้ */
 function defaultRenewalDate(currentYmd: string | null | undefined): string {
@@ -67,7 +54,6 @@ export const AdminWebsiteManagementView = ({
   pageTitle = "ข้อมูลเว็บไซต์",
   subtitle = "ตารางนี้ใช้สำหรับจัดการข้อมูลเว็บไซต์ของลูกค้า",
   initialUrlState,
-  alertStatsByWebsiteId = {},
 }: AdminWebsiteManagementViewProps) => {
   const router = useRouter();
   const pathname = usePathname();
@@ -105,6 +91,7 @@ export const AdminWebsiteManagementView = ({
   const [createIncludeBackend, setCreateIncludeBackend] = useState(true);
   const [editIncludeFrontend, setEditIncludeFrontend] = useState(true);
   const [editIncludeBackend, setEditIncludeBackend] = useState(true);
+  const [expandedConnectRows, setExpandedConnectRows] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setQuery(initialUrlState.q);
@@ -250,17 +237,14 @@ export const AdminWebsiteManagementView = ({
       "ลูกค้า",
       "สถานะเชื่อมต่อ",
       "สถานะ",
-      "ผู้ให้บริการ",
-      "ประเภทโฮสต์",
+      "ผู้ให้บริการ Domain",
+      "ผู้ให้บริการ Cloud",
       "วันที่สร้าง",
       "หมดอายุสัญญา (เว็บ)",
-      "แจ้งเตือนค้าง",
-      "เหตุล่าสุด",
     ];
     const lines = [
       headers.join(","),
       ...list.map((w) => {
-        const st = alertStatsByWebsiteId[w.id];
         return [
           escapeCsv(w.name),
           escapeCsv(getHostname(primarySiteUrl(w))),
@@ -271,8 +255,6 @@ export const AdminWebsiteManagementView = ({
           escapeCsv(w.hostingType),
           escapeCsv(formatThDate(w.createdAt)),
           escapeCsv(w.contractExpiryDate ? formatThDate(`${w.contractExpiryDate}T00:00:00.000Z`) : "—"),
-          escapeCsv(st && st.open > 0 ? String(st.open) : "0"),
-          escapeCsv(st?.latestAt ? formatAlertShort(st.latestAt) : "—"),
         ].join(",");
       }),
     ];
@@ -553,6 +535,15 @@ export const AdminWebsiteManagementView = ({
     });
   };
 
+  const toggleConnectLinks = (id: string) => {
+    setExpandedConnectRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   return (
     <div className="page-shell">
       <PageHeader
@@ -720,9 +711,9 @@ export const AdminWebsiteManagementView = ({
             });
           }}
           className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none ring-indigo-500 focus:ring-2 min-w-[140px]"
-          aria-label="กรองผู้ให้บริการ"
+          aria-label="กรองผู้ให้บริการ Domain"
         >
-          <option value="all">ผู้ให้บริการทั้งหมด</option>
+          <option value="all">ผู้ให้บริการ Domain ทั้งหมด</option>
           {providerOptions.map((p) => (
             <option key={p} value={p}>
               {p}
@@ -878,8 +869,8 @@ export const AdminWebsiteManagementView = ({
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div className="hidden md:block">
           <TableScrollRegion>
-            <table className="w-full min-w-[1180px] text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50/90 text-xs font-semibold text-slate-600">
+            <table className="w-full min-w-[1160px] text-left text-[13px]">
+            <thead className="border-b border-slate-100 bg-slate-50/90 text-[11px] font-semibold tracking-wide text-slate-600">
               <tr>
                 <th className="w-10 px-2 py-3 text-center">
                   <input
@@ -901,10 +892,9 @@ export const AdminWebsiteManagementView = ({
                 <th className="whitespace-nowrap px-4 py-3">ชื่อเว็บไซต์</th>
                 <th className="whitespace-nowrap px-4 py-3">ลูกค้า</th>
                 <th className="whitespace-nowrap px-4 py-3">โดเมน</th>
+                <th className="whitespace-nowrap px-4 py-3">ผู้ให้บริการ Domain</th>
+                <th className="whitespace-nowrap px-4 py-3">ผู้ให้บริการ Cloud</th>
                 <th className="whitespace-nowrap px-4 py-3">เชื่อมต่อจริง</th>
-                <th className="whitespace-nowrap px-4 py-3">แจ้งเตือนค้าง</th>
-                <th className="whitespace-nowrap px-4 py-3">เหตุล่าสุด</th>
-                <th className="whitespace-nowrap px-4 py-3">วันที่สร้าง</th>
                 <th className="whitespace-nowrap px-4 py-3" title="ใช้กับแดชบอร์ดและแผงต่ออายุ — ว่างได้">
                   หมดอายุสัญญา
                 </th>
@@ -915,13 +905,13 @@ export const AdminWebsiteManagementView = ({
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="px-4 py-10 text-center text-sm text-slate-500">
+                  <td colSpan={13} className="px-4 py-10 text-center text-sm text-slate-500">
                     ไม่พบเว็บไซต์ตามเงื่อนไข
                   </td>
                 </tr>
               ) : (
                 rows.map((row, index) => (
-                  <tr key={row.id} className="border-b border-slate-50 last:border-0 hover:bg-slate-50/60">
+                  <tr key={row.id} className="border-b border-slate-50 align-top last:border-0 hover:bg-slate-50/60">
                     <td className="px-2 py-3 text-center">
                       <input
                         type="checkbox"
@@ -948,7 +938,18 @@ export const AdminWebsiteManagementView = ({
                             ไม่มี URL
                           </span>
                         )}
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        {(row.frontendUrl.trim() || row.backendUrl.trim()) && (
+                          <button
+                            type="button"
+                            onClick={() => toggleConnectLinks(row.id)}
+                            className="inline-flex w-fit items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+                          >
+                            {expandedConnectRows.has(row.id) ? "ซ่อน" : "แสดง"}
+                          </button>
+                        )}
+                      </div>
+                      {expandedConnectRows.has(row.id) ? (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           {row.frontendUrl.trim() ? (
                             <a
                               href={row.frontendUrl}
@@ -970,7 +971,7 @@ export const AdminWebsiteManagementView = ({
                             </a>
                           ) : null}
                         </div>
-                      </div>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <WebsiteLogo
@@ -982,50 +983,26 @@ export const AdminWebsiteManagementView = ({
                         className="shadow-sm"
                       />
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-900">{row.name}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-slate-900">{row.name}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">สร้าง {formatThDate(row.createdAt)}</p>
+                    </td>
                     <td className="max-w-[min(240px,28vw)] truncate px-4 py-3 text-slate-700" title={customerName(row.customerId)}>
                       <Link href={`/admin/customers`} className="text-indigo-700 hover:underline">
                         {customerName(row.customerId)}
                       </Link>
                     </td>
-                    <td className="max-w-[min(320px,32vw)] truncate px-4 py-3 text-slate-600" title={primarySiteUrl(row) || undefined}>
+                    <td className="max-w-[min(340px,32vw)] truncate px-4 py-3.5 text-slate-600" title={primarySiteUrl(row) || undefined}>
                       {primarySiteUrl(row) ? getHostname(primarySiteUrl(row)) : "—"}
                     </td>
+                    <td className="min-w-[132px] max-w-[180px] px-4 py-3.5 text-slate-600">{row.provider || "—"}</td>
+                    <td className="min-w-[132px] max-w-[180px] px-4 py-3.5 text-slate-600">{row.hostingType || "—"}</td>
                     <td className="px-4 py-3">
                       <StatusChip
                         label={row.status === "online" ? "ออนไลน์" : "ออฟไลน์"}
                         tone={row.status === "online" ? "success" : "danger"}
                       />
                     </td>
-                    <td className="px-4 py-3">
-                      {(() => {
-                        const st = alertStatsByWebsiteId[row.id];
-                        const open = st?.open ?? 0;
-                        if (open === 0) {
-                          return <span className="text-sm text-slate-400">—</span>;
-                        }
-                        const urgent = st && st.newCount > 0;
-                        return (
-                          <Link
-                            href={`/admin/alerts?websiteId=${encodeURIComponent(row.id)}`}
-                            className="inline-flex flex-wrap items-center gap-1.5"
-                          >
-                            <span
-                              className={`inline-flex min-w-[1.5rem] items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
-                                urgent ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-900"
-                              }`}
-                            >
-                              {open} ค้าง
-                            </span>
-                            <span className="text-xs font-semibold text-indigo-700 hover:underline">เปิด</span>
-                          </Link>
-                        );
-                      })()}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                      {formatAlertShort(alertStatsByWebsiteId[row.id]?.latestAt)}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatThDate(row.createdAt)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-slate-600" title={row.contractExpiryDate ?? undefined}>
                       {row.contractExpiryDate ? formatThDate(`${row.contractExpiryDate}T00:00:00.000Z`) : "—"}
                     </td>
@@ -1112,9 +1089,6 @@ export const AdminWebsiteManagementView = ({
             </p>
           ) : (
             rows.map((row, index) => {
-              const st = alertStatsByWebsiteId[row.id];
-              const open = st?.open ?? 0;
-              const urgent = st && st.newCount > 0;
               const url = primarySiteUrl(row);
               return (
                 <article
@@ -1161,18 +1135,12 @@ export const AdminWebsiteManagementView = ({
                       />
                       {row.contractStatus === "active" ? "สัญญาใช้งาน" : "ไม่ใช้งาน"}
                     </span>
-                    {open > 0 ? (
-                      <Link
-                        href={`/admin/alerts?websiteId=${encodeURIComponent(row.id)}`}
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold ${
-                          urgent ? "bg-rose-100 text-rose-800" : "bg-amber-100 text-amber-900"
-                        }`}
-                      >
-                        แจ้งเตือน {open} ค้าง
-                      </Link>
-                    ) : null}
                   </div>
                   <div className="mt-2 text-xs text-slate-500">
+                    <span>Domain {row.provider || "—"}</span>
+                    <span className="text-slate-300"> · </span>
+                    <span>Cloud {row.hostingType || "—"}</span>
+                    <span className="text-slate-300"> · </span>
                     {row.contractExpiryDate ? (
                       <span>หมดสัญญา {formatThDate(`${row.contractExpiryDate}T00:00:00.000Z`)}</span>
                     ) : (
@@ -1318,11 +1286,11 @@ export const AdminWebsiteManagementView = ({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">ผู้ให้บริการ</label>
+              <label className="mb-1 block text-xs font-medium text-slate-600">ผู้ให้บริการ Domain</label>
               <Input value={createForm.provider} onChange={(e) => setCreateForm((f) => ({ ...f, provider: e.target.value }))} />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">ประเภทโฮสต์</label>
+              <label className="mb-1 block text-xs font-medium text-slate-600">ผู้ให้บริการ Cloud</label>
               <Input value={createForm.hostingType} onChange={(e) => setCreateForm((f) => ({ ...f, hostingType: e.target.value }))} />
             </div>
           </div>
@@ -1429,11 +1397,11 @@ export const AdminWebsiteManagementView = ({
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">ผู้ให้บริการ</dt>
+              <dt className="text-slate-500">ผู้ให้บริการ Domain</dt>
               <dd className="text-slate-800">{detailSite.provider}</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">โฮสต์</dt>
+              <dt className="text-slate-500">ผู้ให้บริการ Cloud</dt>
               <dd className="text-slate-800">{detailSite.hostingType}</dd>
             </div>
             <div className="flex justify-between gap-4">
@@ -1515,11 +1483,11 @@ export const AdminWebsiteManagementView = ({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">ผู้ให้บริการ</label>
+                <label className="mb-1 block text-xs font-medium text-slate-600">ผู้ให้บริการ Domain</label>
                 <Input value={editForm.provider ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, provider: e.target.value }))} />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">ประเภทโฮสต์</label>
+                <label className="mb-1 block text-xs font-medium text-slate-600">ผู้ให้บริการ Cloud</label>
                 <Input value={editForm.hostingType ?? ""} onChange={(e) => setEditForm((f) => ({ ...f, hostingType: e.target.value }))} />
               </div>
             </div>

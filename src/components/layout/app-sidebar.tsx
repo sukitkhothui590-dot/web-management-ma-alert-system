@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 
@@ -14,7 +15,12 @@ export const AppSidebar = ({
   activePath: string;
 }) => (
   <aside className="scrollbar-none w-full shrink-0 border-r bg-surface p-4 md:h-full md:min-h-0 md:w-64 md:overflow-y-auto md:self-stretch">
-    <p className="mb-4 text-lg font-semibold">MA Alert System</p>
+    <div className="mb-4 flex items-center gap-2">
+      <div className="relative h-8 w-8 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <Image src="/logo.png" alt="MA Alert logo" fill sizes="32px" className="object-contain p-0.5" />
+      </div>
+      <p className="text-lg font-semibold">MA Alert System</p>
+    </div>
     <nav className="space-y-1">
       {items.map((item) => (
         <Link

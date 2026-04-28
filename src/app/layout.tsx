@@ -15,6 +15,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "ระบบจัดการเว็บและแจ้งเตือน MA",
   description: "พอร์ทัลผู้ดูแลระบบ — โปรโตไทป์ UX/UI",
+  icons: {
+    icon: "/logo.png?v=2",
+    shortcut: "/logo.png?v=2",
+    apple: "/logo.png?v=2",
+  },
 };
 
 export const viewport: Viewport = {

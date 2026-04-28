@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -176,8 +177,8 @@ export const AdminSidebar = () => {
           )}
           title="แดชบอร์ด"
         >
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-700 text-sm font-bold tracking-tight text-white shadow-sm">
-            M
+          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <Image src="/logo.png" alt="MA Alert logo" fill sizes="40px" className="object-contain p-1" priority />
           </div>
           {!effectiveCollapsed ? (
             <div className="min-w-0">

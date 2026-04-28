@@ -5,6 +5,7 @@ import { writeAuditLog } from "@/lib/audit/write-audit-log";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type CreateCustomerResult = { ok: true } | { ok: false; message: string };
+export type UpdateCustomerResult = { ok: true } | { ok: false; message: string };
 
 export async function createCustomerAction(input: {
   name: string;
@@ -37,6 +38,50 @@ export async function createCustomerAction(input: {
     action: "customer.create",
     detail: `${name} · ${email}`.slice(0, 500),
     meta: { status: input.status },
+    userId: user?.id ?? null,
+  });
+
+  revalidatePath("/admin/customers");
+  revalidatePath("/admin/audit");
+  return { ok: true };
+}
+
+export async function updateCustomerAction(input: {
+  id: string;
+  name: string;
+  contactEmail: string;
+  status: "active" | "inactive";
+}): Promise<UpdateCustomerResult> {
+  const id = input.id.trim();
+  const name = input.name.trim();
+  const email = input.contactEmail.trim();
+  if (!id || !name || !email) {
+    return { ok: false, message: "กรุณากรอกชื่อและอีเมลให้ครบ" };
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("customers")
+    .update({
+      name,
+      contact_email: email,
+      status: input.status,
+    })
+    .eq("id", id);
+
+  if (error) {
+    return { ok: false, message: error.message };
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  await writeAuditLog(supabase, {
+    severity: "info",
+    category: "customer",
+    action: "customer.update",
+    detail: `${name} · ${email}`.slice(0, 500),
+    meta: { id, status: input.status },
     userId: user?.id ?? null,
   });
 

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Customer, ServiceSubscription, Website } from "@/types/models";
-import { createCustomerAction } from "@/app/admin/customers/actions";
+import { createCustomerAction, updateCustomerAction } from "@/app/admin/customers/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -56,6 +56,12 @@ export const AdminCustomerManagementView = ({
   const [newStatus, setNewStatus] = useState<"active" | "inactive">("active");
   const [addCustomerError, setAddCustomerError] = useState<string | null>(null);
   const [addSaving, setAddSaving] = useState(false);
+  const [editCustomer, setEditCustomer] = useState<Customer | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editStatus, setEditStatus] = useState<"active" | "inactive">("active");
+  const [editCustomerError, setEditCustomerError] = useState<string | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
 
   const allCustomers = useMemo(
     () => (fromDatabase ? initialCustomers : [...initialCustomers, ...localRows]),
@@ -150,6 +156,63 @@ export const AdminCustomerManagementView = ({
     setNewStatus("active");
     setOpenModal(false);
     setPage(1);
+  };
+
+  const openEditCustomerModal = (customer: Customer) => {
+    setEditCustomer(customer);
+    setEditName(customer.name);
+    setEditEmail(customer.contactEmail);
+    setEditStatus(customer.status);
+    setEditCustomerError(null);
+  };
+
+  const handleEditCustomer = async () => {
+    if (!editCustomer) return;
+    const name = editName.trim();
+    const email = editEmail.trim();
+    if (!name || !email) {
+      setEditCustomerError("กรุณากรอกชื่อและอีเมลให้ครบ");
+      return;
+    }
+
+    if (fromDatabase) {
+      setEditCustomerError(null);
+      setEditSaving(true);
+      const res = await updateCustomerAction({
+        id: editCustomer.id,
+        name,
+        contactEmail: email,
+        status: editStatus,
+      });
+      setEditSaving(false);
+      if (!res.ok) {
+        setEditCustomerError(res.message);
+        return;
+      }
+      setEditCustomer(null);
+      if (detailCustomer?.id === editCustomer.id) {
+        setDetailCustomer({ ...detailCustomer, name, contactEmail: email, status: editStatus });
+      }
+      router.refresh();
+      return;
+    }
+
+    setLocalRows((prev) =>
+      prev.map((item) =>
+        item.id === editCustomer.id
+          ? {
+              ...item,
+              name,
+              contactEmail: email,
+              status: editStatus,
+            }
+          : item,
+      ),
+    );
+    if (detailCustomer?.id === editCustomer.id) {
+      setDetailCustomer({ ...detailCustomer, name, contactEmail: email, status: editStatus });
+    }
+    setEditCustomer(null);
   };
 
   return (
@@ -295,6 +358,13 @@ export const AdminCustomerManagementView = ({
                           >
                             รายละเอียด
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditCustomerModal(row)}
+                            className="text-xs font-semibold text-slate-600 hover:underline"
+                          >
+                            แก้ไข
+                          </button>
                           <Link
                             href={`/admin/websites?q=${encodeURIComponent(row.name)}`}
                             className="text-xs font-semibold text-slate-600 hover:underline"
@@ -385,6 +455,13 @@ export const AdminCustomerManagementView = ({
                 >
                   ดูเว็บไซต์ในระบบ
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => openEditCustomerModal(detailCustomer)}
+                  className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  แก้ไขลูกค้า
+                </button>
               </div>
             </div>
 
@@ -488,6 +565,68 @@ export const AdminCustomerManagementView = ({
           </p>
           <Button className="w-full" disabled={addSaving} onClick={() => void handleAddCustomer()}>
             {addSaving ? "กำลังบันทึก…" : "บันทึก"}
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        title={fromDatabase ? "แก้ไขลูกค้า" : "แก้ไขลูกค้า (จำลอง)"}
+        open={editCustomer !== null}
+        onClose={() => {
+          setEditCustomer(null);
+          setEditCustomerError(null);
+        }}
+      >
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="edit-cust-name" className="mb-1 block text-xs font-medium text-slate-600">
+              ชื่อลูกค้า
+            </label>
+            <Input
+              id="edit-cust-name"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder="เช่น บริษัท ตัวอย่าง จำกัด"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-cust-email" className="mb-1 block text-xs font-medium text-slate-600">
+              อีเมลติดต่อ
+            </label>
+            <Input
+              id="edit-cust-email"
+              type="email"
+              value={editEmail}
+              onChange={(e) => setEditEmail(e.target.value)}
+              placeholder="contact@example.com"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-cust-status" className="mb-1 block text-xs font-medium text-slate-600">
+              สถานะ
+            </label>
+            <Select
+              id="edit-cust-status"
+              value={editStatus}
+              onChange={(e) => setEditStatus(e.target.value as "active" | "inactive")}
+              className="rounded-xl border-slate-200"
+            >
+              <option value="active">ใช้งาน</option>
+              <option value="inactive">ไม่ใช้งาน</option>
+            </Select>
+          </div>
+          {editCustomerError ? (
+            <p className="text-sm text-rose-600" role="alert">
+              {editCustomerError}
+            </p>
+          ) : null}
+          <p className="text-xs text-slate-500">
+            {fromDatabase
+              ? "อัปเดตลงฐานข้อมูล Supabase (ต้องล็อกอินและมีสิทธิ์ตาม RLS)"
+              : "อัปเดตเฉพาะในเซสชันเบราว์เซอร์นี้ (รีเฟรชแล้วหาย)"}
+          </p>
+          <Button className="w-full" disabled={editSaving} onClick={() => void handleEditCustomer()}>
+            {editSaving ? "กำลังบันทึก…" : "บันทึกการแก้ไข"}
           </Button>
         </div>
       </Modal>
