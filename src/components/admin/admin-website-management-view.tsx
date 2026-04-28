@@ -15,12 +15,13 @@ import { PageHeader } from "@/components/layout/page-header";
 import { TableScrollRegion } from "@/components/ui/table-scroll-region";
 import { createWebsiteAction, renewWebsiteContractAction, updateWebsiteAction } from "@/app/admin/websites/actions";
 import { ADMIN_ALERTS_CHANGED_EVENT } from "@/lib/admin-events";
-import { isContractExpiringWithinDays } from "@/lib/utils/website-alert-stats";
+import { isContractExpiringWithinDays, type WebsiteAlertStats } from "@/lib/utils/website-alert-stats";
 import { websitesUrlStateToSearchParams, type WebsitesUrlState } from "@/lib/utils/websites-page-url";
 
 interface AdminWebsiteManagementViewProps {
   websites: Website[];
   customers: Customer[];
+  alertStatsByWebsiteId?: Record<string, WebsiteAlertStats>;
   /** true = ข้อมูลจาก Supabase, สร้าง/แก้ไขบันทึกลง DB */
   fromDatabase?: boolean;
   pageTitle?: string;
@@ -50,6 +51,7 @@ const escapeCsv = (value: string) => {
 export const AdminWebsiteManagementView = ({
   websites: initialWebsites,
   customers,
+  alertStatsByWebsiteId: _alertStatsByWebsiteId,
   fromDatabase = false,
   pageTitle = "ข้อมูลเว็บไซต์",
   subtitle = "ตารางนี้ใช้สำหรับจัดการข้อมูลเว็บไซต์ของลูกค้า",
